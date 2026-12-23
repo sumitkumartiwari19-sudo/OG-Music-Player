@@ -55,7 +55,8 @@ sealed interface UpdateState {
     data class Error(
         val message: String,
         val installInfo: UpdateInfo? = null,
-        val installFile: File? = null
+        val installFile: File? = null,
+        val isDownloadFailure: Boolean = false
     ) : UpdateState
 }
 
@@ -352,7 +353,7 @@ class AppUpdateManager(
                 } else {
                     Log.e(TAG, "Download error", e)
                     failedPhase = FailedPhase.DOWNLOAD
-                    _updateState.value = UpdateState.Error(e.message ?: "Download failed")
+                    _updateState.value = UpdateState.Error(e.message ?: "Download failed", isDownloadFailure = true)
                 }
             } finally {
                 activeCall = null
@@ -413,7 +414,7 @@ class AppUpdateManager(
         if (verificationError != null) {
             finalFile.delete()
             failedPhase = FailedPhase.DOWNLOAD
-            _updateState.value = UpdateState.Error(verificationError)
+            _updateState.value = UpdateState.Error(verificationError, isDownloadFailure = true)
             return
         }
 

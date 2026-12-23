@@ -90,6 +90,30 @@ object UpdateChecker {
                     releaseUrl = releasePageUrl,
                     publishedAt = release.publishedAt ?: ""
                 )
+            } catch (e: retrofit2.HttpException) {
+                if (e.code() == 404) {
+                    return@withContext UpdateInfo(
+                        isUpdateAvailable = false,
+                        latestVersion = currentVersion,
+                        changelog = "",
+                        downloadUrl = "",
+                        apkSize = 0L,
+                        apkFileName = "",
+                        releaseUrl = RELEASES_PAGE_URL,
+                        error = null
+                    )
+                }
+                Log.e(TAG, "Failed to check for updates from GitHub API", e)
+                UpdateInfo(
+                    isUpdateAvailable = false,
+                    latestVersion = currentVersion,
+                    changelog = "",
+                    downloadUrl = "",
+                    apkSize = 0L,
+                    apkFileName = "",
+                    releaseUrl = RELEASES_PAGE_URL,
+                    error = e.message ?: "Failed to check for updates"
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to check for updates from GitHub API", e)
                 UpdateInfo(

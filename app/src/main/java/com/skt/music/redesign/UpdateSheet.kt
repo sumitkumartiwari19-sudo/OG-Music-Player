@@ -232,7 +232,11 @@ fun UpdateSheet(
         is UpdateState.Available -> "Update available"
         is UpdateState.Downloading -> "Downloading update"
         is UpdateState.ReadyToInstall, is UpdateState.Installing -> "Ready to install"
-        is UpdateState.Error -> if (st.installFile != null) "Install failed" else "Download failed"
+        is UpdateState.Error -> when {
+            st.installFile != null -> "Install failed"
+            st.isDownloadFailure -> "Download failed"
+            else -> "Check failed"
+        }
     }
 
     val releaseUrl = activeInfo?.releaseUrl?.takeIf { it.isNotBlank() } ?: UpdateChecker.RELEASES_PAGE_URL
