@@ -40,7 +40,7 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS")
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
@@ -58,10 +58,10 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      val hasReleaseSigning = listOf("KEYSTORE_PATH", "STORE_PASSWORD", "KEY_PASSWORD")
+      val hasReleaseSigning = listOf("KEYSTORE_PATH", "STORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
         .all { !System.getenv(it).isNullOrBlank() } &&
         file(System.getenv("KEYSTORE_PATH")!!).exists()
-      signingConfig = signingConfigs.getByName(if (hasReleaseSigning) "release" else "debugConfig")
+      signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else null
     }
     debug {
       isDebuggable = false
