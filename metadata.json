@@ -1,0 +1,6 @@
+{
+  "name": "OG Music Player",
+  "description": "An ultra-premium offline-first music player with sleek modern design, live synced lyrics, graphic equalizer, and lossless playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

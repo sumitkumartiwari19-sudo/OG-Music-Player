@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/skt_icon_3_bg"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_skt_icon_3_fg"/>
+</layer-list>

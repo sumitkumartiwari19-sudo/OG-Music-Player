@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">OG Music Player</string>
+    <string name="playback_channel_name">Music Playback</string>
+    <string name="notification_placeholder_text">Playing music</string>
+    <string name="widget_name">OG Player 4x2</string>
+    <string name="widget_name_42">OG Player 4x2</string>
+    <string name="widget_name_41">OG Slim 4x1</string>
+    <string name="widget_name_22">OG Square 2x2</string>
+    <string name="widget_name_43">OG Lyrics 4x3</string>
+    <string name="widget_description_42">Full playback card with album art, progress bar, favorite star, and three-block controls.</string>
+    <string name="widget_description_41">Slim pill playback bar with circular art, thin progress line, play/pause, and next.</string>
+    <string name="widget_description_22">Compact square card with full album art, shaded title, and accent play button.</string>
+    <string name="widget_description_43">Tall lyrics card showing live synced lyrics with smooth line transitions and playback controls.</string>
+    <string name="lock_screen_channel_name">Lock screen player</string>
+    <string name="lock_screen_channel_description">Shows the full-screen music player on the lock screen while music is playing.</string>
+    <string name="lock_screen_notification_title">Now playing on lock screen</string>
+    <string name="lock_screen_notification_text">Tap to open player controls</string>
+</resources>

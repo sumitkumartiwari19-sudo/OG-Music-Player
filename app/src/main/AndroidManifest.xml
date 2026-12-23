@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application
+        android:name=".MusicApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyApplication"
+        android:usesCleartextTraffic="false">
+        
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.MyApplication">
+            
+            <!-- Register as a Music Player for Android default settings -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- General Music Player Action -->
+            <intent-filter>
+                <action android:name="android.intent.action.MUSIC_PLAYER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- Support ACTION_VIEW for all requested Audio MIME types -->
+            <intent-filter android:label="@string/app_name" tools:ignore="AppLinkUrlError">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="audio/mpeg" />
+                <data android:mimeType="audio/mp4" />
+                <data android:mimeType="audio/flac" />
+                <data android:mimeType="audio/ogg" />
+                <data android:mimeType="audio/x-wav" />
+                <data android:mimeType="audio/aac" />
+                <data android:mimeType="audio/m4a" />
+                <data android:mimeType="audio/wav" />
+                <data android:mimeType="audio/3gpp" />
+                <data android:mimeType="audio/amr" />
+                <data android:mimeType="audio/midi" />
+                <data android:mimeType="audio/sp-midi" />
+                <data android:mimeType="audio/x-midi" />
+                <data android:mimeType="audio/x-aiff" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/x-ogg" />
+            </intent-filter>
+
+            <!-- Support ACTION_VIEW for all requested common Audio File Extensions via file scheme (no host) -->
+            <intent-filter android:label="@string/app_name" tools:ignore="AppLinkUrlError">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                
+                <data android:pathPattern=".*\\.mp3" />
+                <data android:pathPattern=".*\\.m4a" />
+                <data android:pathPattern=".*\\.aac" />
+                <data android:pathPattern=".*\\.wav" />
+                <data android:pathPattern=".*\\.flac" />
+                <data android:pathPattern=".*\\.ogg" />
+                <data android:pathPattern=".*\\.opus" />
+                <data android:pathPattern=".*\\.amr" />
+                <data android:pathPattern=".*\\.3gp" />
+                <data android:pathPattern=".*\\.aiff" />
+                <data android:pathPattern=".*\\.midi" />
+                <data android:pathPattern=".*\\.mid" />
+                <data android:pathPattern=".*\\.xmf" />
+                <data android:pathPattern=".*\\.mxmf" />
+                <data android:pathPattern=".*\\.rtttl" />
+                <data android:pathPattern=".*\\.rtx" />
+                <data android:pathPattern=".*\\.ota" />
+                <data android:pathPattern=".*\\.imy" />
+            </intent-filter>
+        </activity>
+
+        <!-- Launcher Icon Activity Aliases (default: IconSkt3) -->
+        <activity-alias
+            android:name=".IconSkt3"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt3"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt3_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkt1"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt1"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt1_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkt2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt2"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt2_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkt6"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt6"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt6_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkt7"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt7"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt7_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconSkt10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_skt10"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_skt10_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Custom full-screen lock screen player -->
+        <activity
+            android:name=".LockScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:showOnLockScreen="true"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.MyApplication"
+            android:turnScreenOn="true"
+            tools:targetApi="o_mr1" />
+
+        <!-- Media3 Background Service -->
+        <service
+            android:name="com.skt.music.service.MusicService"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </service>
+
+        <!-- Legacy MediaButtonReceiver to catch Bluetooth and hardware controls -->
+        <receiver android:name="androidx.media.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- PackageInstaller result receiver for in-app updates -->
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- Home Screen Music Widgets (4x2, 4x1 slim, 2x2 square, 4x3 lyrics) -->
+        <receiver
+            android:name="com.skt.music.widget.MusicWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name_42">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.skt.music.widget.SktSlimWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name_41">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_slim_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.skt.music.widget.SktSquareWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name_22">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_square_info" />
+        </receiver>
+
+        <receiver
+            android:name="com.skt.music.widget.SktLyricsWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_name_43">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_lyrics_info" />
+        </receiver>
+
+        <!-- Widget Control Action Receiver -->
+        <receiver
+            android:name="com.skt.music.widget.WidgetActionReceiver"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

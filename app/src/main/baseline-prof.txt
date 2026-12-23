@@ -1,0 +1,62 @@
+# ART Baseline Profile for OG Music Player
+# Optimizes app cold start, critical user journeys, Compose UI first frame rendering, and Media3 playback
+
+# Application & Activity Startup
+HSPLcom/skt/music/MusicApp;-><init>()V
+HSPLcom/skt/music/MusicApp;->onCreate()V
+HSPLcom/skt/music/MainActivity;-><init>()V
+HSPLcom/skt/music/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/skt/music/MainActivity;->onStart()V
+HSPLcom/skt/music/MainActivity;->onResume()V
+
+# Dependency Injection & Singletons
+HSPLcom/skt/music/di/ServiceLocator;->providePlayerManager(Landroid/content/Context;)Lcom/skt/music/player/PlayerManager;
+HSPLcom/skt/music/di/ServiceLocator;->provideMusicRepository(Landroid/content/Context;)Lcom/skt/music/data/repository/MusicRepository;
+HSPLcom/skt/music/di/ServiceLocator;->provideAppearanceRepository(Landroid/content/Context;)Lcom/skt/music/data/repository/AppearanceRepository;
+
+# Room Database & DAOs
+HSPLcom/skt/music/data/local/database/MusicDatabase;->songDao()Lcom/skt/music/data/local/dao/SongDao;
+HSPLcom/skt/music/data/local/dao/SongDao;->getAllSongsFlow()Lkotlinx/coroutines/flow/Flow;
+HSPLcom/skt/music/data/local/entity/SongEntity;-><init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;JJJLjava/lang/String;ZILjava/lang/String;)V
+
+# ViewModel & Repositories
+HSPLcom/skt/music/viewmodel/MusicViewModel;-><init>(Lcom/skt/music/data/repository/MusicRepository;Lcom/skt/music/player/PlayerManager;Lcom/skt/music/data/repository/AppearanceRepository;Lcom/skt/music/data/local/SettingsManager;)V
+HSPLcom/skt/music/data/repository/MusicRepository;->getAllSongs()Lkotlinx/coroutines/flow/Flow;
+HSPLcom/skt/music/data/repository/AppearanceRepository;-><init>(Landroid/content/Context;)V
+
+# Media3 / Audio Playback
+HSPLcom/skt/music/player/PlayerManager;-><init>(Landroid/content/Context;Lcom/skt/music/data/repository/MusicRepository;Lcom/skt/music/data/local/SettingsManager;)V
+HSPLcom/skt/music/player/PlayerManager;->getPlaybackPositionFlow()Lkotlinx/coroutines/flow/StateFlow;
+HSPLcom/skt/music/player/PlayerManager;->getCentralPlaybackState()Lkotlinx/coroutines/flow/StateFlow;
+HSPLcom/skt/music/player/PlayerManager;->setPlayerUiVisibility(ZZZ)V
+HSPLcom/skt/music/service/MusicService;-><init>()V
+HSPLcom/skt/music/service/MusicService;->onCreate()V
+
+# Jetpack Compose UI Hierarchy
+HSPLcom/skt/music/ui/RootShellKt;->RootShell(Lcom/skt/music/viewmodel/MusicViewModel;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/skt/music/ui/screens/HomeScreenKt;->HomeScreen(Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lcom/skt/music/data/repository/ArtColorMode;Landroidx/compose/ui/graphics/Color;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;III)V
+HSPLcom/skt/music/ui/screens/LibraryScreenKt;->LibraryScreen(Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/skt/music/data/repository/SortType;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ZLkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lcom/skt/music/data/repository/ArtColorMode;Landroidx/compose/ui/graphics/Color;IZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/layout/PaddingValues;Landroidx/compose/runtime/Composer;IIII)V
+HSPLcom/skt/music/ui/components/MiniPlayerKt;->MiniPlayer(Lcom/skt/music/player/CentralPlaybackState;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Lcom/skt/music/data/repository/ArtColorMode;Landroidx/compose/ui/graphics/Color;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/skt/music/ui/components/FloatingBottomNavKt;->FloatingBottomNav(Lcom/skt/music/ui/NavDestination;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/skt/music/ui/components/NowPlayingSeekBarKt;->NowPlayingSeekBar(JLkotlinx/coroutines/flow/StateFlow;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/skt/music/ui/components/SongRowKt;->SongRow(Lcom/skt/music/ui/components/SongRowItem;ZLkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZLcom/skt/music/data/repository/ArtColorMode;Landroidx/compose/ui/graphics/Color;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
+HSPLcom/skt/music/ui/components/ArtTileKt;->ArtTile(Ljava/lang/String;Ljava/lang/String;Landroidx/compose/ui/unit/Dp;Landroidx/compose/ui/graphics/Shape;Lcom/skt/music/data/repository/ArtColorMode;Landroidx/compose/ui/graphics/Color;Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+
+# Classes Ahead-Of-Time Loaded
+Lcom/skt/music/MusicApp;
+Lcom/skt/music/MainActivity;
+Lcom/skt/music/ui/RootShellKt;
+Lcom/skt/music/ui/screens/HomeScreenKt;
+Lcom/skt/music/ui/screens/LibraryScreenKt;
+Lcom/skt/music/ui/screens/NowPlayingScreenKt;
+Lcom/skt/music/ui/components/MiniPlayerKt;
+Lcom/skt/music/ui/components/NowPlayingSeekBarKt;
+Lcom/skt/music/ui/components/EqualizerBarsKt;
+Lcom/skt/music/ui/components/VinylDiscKt;
+Lcom/skt/music/player/PlayerManager;
+Lcom/skt/music/player/CentralPlaybackState;
+Lcom/skt/music/service/MusicService;
+Landroidx/compose/runtime/ComposerImpl;
+Landroidx/compose/foundation/lazy/LazyListState;
+Landroidx/media3/exoplayer/ExoPlayer;
+Lcoil/ImageLoader;

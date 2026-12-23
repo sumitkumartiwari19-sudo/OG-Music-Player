@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="skt_icon_3_bg">#FFFFFF</color>
+    <color name="skt_icon_1_bg">#EEEAE3</color>
+    <color name="skt_icon_2_bg">#FDEAF2</color>
+    <color name="skt_icon_6_bg">#8FAFD2</color>
+    <color name="skt_icon_7_bg">#1B1B1B</color>
+    <color name="skt_icon_10_bg">#F2F2F2</color>
+</resources>

@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer vinyl disc -->
+    <path
+        android:fillColor="#FF111216"
+        android:pathData="M54,2 A52,52 0 1,0 54,106 A52,52 0 1,0 54,2 Z" />
+    <!-- Outer edge highlight -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#28FFFFFF"
+        android:strokeWidth="1.2"
+        android:pathData="M54,2.8 A51.2,51.2 0 1,0 54,105.2 A51.2,51.2 0 1,0 54,2.8 Z" />
+    <!-- Vinyl grooves -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#1EFFFFFF"
+        android:strokeWidth="0.9"
+        android:pathData="M54,8 A46,46 0 1,0 54,100 A46,46 0 1,0 54,8 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#16FFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M54,13 A41,41 0 1,0 54,95 A41,41 0 1,0 54,13 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#1EFFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M54,18 A36,36 0 1,0 54,90 A36,36 0 1,0 54,18 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#14FFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M54,23 A31,31 0 1,0 54,85 A31,31 0 1,0 54,23 Z" />
+    <!-- Subtle diagonal sheen -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#18FFFFFF"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M21,25 A42,42 0 0,1 48,12" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#14FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M87,83 A42,42 0 0,1 60,96" />
+</vector>
