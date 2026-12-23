@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
                 openLyricsRequest = openLyricsRequest.intValue,
                 onRescan = { viewModel.scanLocalFiles() },
                 onPullRefresh = { onDone ->
-                    viewModel.refreshLibrarySilently(onDone)
+                    viewModel.refreshLibrarySilently(userInitiated = true, onDone = onDone)
                 },
                 storagePermissionGranted = storagePermissionGranted,
                 isScanning = isScanning,
@@ -310,8 +310,12 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: return
             val viewModel = ViewModelProvider(this, MusicViewModel.provideFactory(this))[MusicViewModel::class.java]
-            val song = resolveUriToSong(this, uri)
-            viewModel.playSong(song, listOf(song))
+            lifecycleScope.launch {
+                val song = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    resolveUriToSong(this@MainActivity, uri)
+                }
+                viewModel.playSong(song, listOf(song))
+            }
         }
     }
 
@@ -436,14 +440,24 @@ class MainActivity : ComponentActivity() {
         ) { counts, fullCounts, favPinned, favOrder ->
             ExtraSnapshot(counts, fullCounts, favPinned, favOrder)
         }
+        val storageMonitor = ServiceLocator.provideStorageMonitor(applicationContext)
         val filterFlow = combine(
             settingsManager.minDuration,
             settingsManager.maxDuration,
             settingsManager.skipFolders,
             settingsManager.forceIncludeFolders,
-            settingsManager.excludedFolderPaths
-        ) { minDur, maxDur, skip, force, excluded ->
-            FilterSnapshot(minDur, maxDur, skip, force, excluded)
+            settingsManager.excludedFolderPaths,
+            storageMonitor.mountedVolumeRoots
+        ) { args: Array<Any?> ->
+            @Suppress("UNCHECKED_CAST")
+            FilterSnapshot(
+                minDur = args[0] as Int,
+                maxDur = args[1] as Int,
+                skipFolders = args[2] as String,
+                forceIncludeFolders = args[3] as String,
+                excluded = args[4] as Set<String>,
+                mountedRoots = args[5] as Set<String>
+            )
         }
         val songUiCache = HashMap<String, Pair<SongEntity, SongUi>>()
         fun mappedSongUi(song: SongEntity, isFav: Boolean): SongUi {
@@ -463,8 +477,18 @@ class MainActivity : ComponentActivity() {
             libraryBaseFlow,
             filterFlow,
             extraFlow
-        ) { allSongs, favorites, lib, filter, extra ->
+        ) { allSongsRaw, favoritesRaw, lib, filter, extra ->
             firstSongsEmissionSeen.set(true)
+            val mountedRoots = filter.mountedRoots
+            val allSongs = allSongsRaw.filterNot {
+                com.skt.music.util.StorageMonitor.isPathOnUnmountedVolume(it.filePath, mountedRoots)
+            }
+            val favorites = favoritesRaw.filterNot {
+                com.skt.music.util.StorageMonitor.isPathOnUnmountedVolume(it.filePath, mountedRoots)
+            }
+            val recentFiltered = lib.recent.filterNot {
+                com.skt.music.util.StorageMonitor.isPathOnUnmountedVolume(it.filePath, mountedRoots)
+            }
             val skipRules = com.skt.music.data.local.SettingsManager.deserializeFolders(filter.skipFolders).map { parseFolderRule(it.uri) }
             val forceRules = com.skt.music.data.local.SettingsManager.deserializeFolders(filter.forceIncludeFolders).map { parseFolderRule(it.uri) }
             val filteredSongs = allSongs.filter { song ->
@@ -494,7 +518,7 @@ class MainActivity : ComponentActivity() {
             }
             val songUis = filteredSongs.map { allSongUiByRawId[it.id] ?: mappedSongUi(it, it.id in favIds) }
             val favoriteUis = favorites.map { allSongUiByRawId[it.id] ?: mappedSongUi(it, true) }
-            val recentUis = lib.recent.map { allSongUiByRawId[it.id] ?: mappedSongUi(it, it.id in favIds) }
+            val recentUis = recentFiltered.map { allSongUiByRawId[it.id] ?: mappedSongUi(it, it.id in favIds) }
 
             val songsByPlaylistId = lib.playlistSongs.groupBy { it.playlistId }
             val playlistSongsMap = HashMap<Long, List<SongUi>>(lib.playlists.size)
@@ -642,7 +666,8 @@ class MainActivity : ComponentActivity() {
         val maxDur: Int,
         val skipFolders: String,
         val forceIncludeFolders: String,
-        val excluded: Set<String>
+        val excluded: Set<String>,
+        val mountedRoots: Set<String>
     )
 
     private data class ParsedFolderRule(

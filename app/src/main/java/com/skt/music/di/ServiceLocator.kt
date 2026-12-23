@@ -80,6 +80,8 @@ object ServiceLocator {
                     settingsManager = null
                     appearanceRepository = null
                     appUpdateManager = null
+                    storageMonitor?.release()
+                    storageMonitor = null
                     boundAppContext = appCtx
                 }
             }
@@ -207,6 +209,18 @@ object ServiceLocator {
 
     @Volatile
     private var appUpdateManager: com.skt.music.update.AppUpdateManager? = null
+
+    @Volatile
+    private var storageMonitor: com.skt.music.util.StorageMonitor? = null
+
+    fun provideStorageMonitor(context: Context): com.skt.music.util.StorageMonitor {
+        val appCtx = ensureAppContext(context)
+        return storageMonitor ?: synchronized(this) {
+            storageMonitor ?: com.skt.music.util.StorageMonitor(appCtx).also {
+                storageMonitor = it
+            }
+        }
+    }
 
     fun provideAppUpdateManager(context: Context): com.skt.music.update.AppUpdateManager {
         val appCtx = ensureAppContext(context)

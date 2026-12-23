@@ -1016,6 +1016,15 @@ class MusicViewModel(
         viewModelScope.launch {
             settingsManager.replayGainEnabled.collect { playerManager.setReplayGainEnabled(it) }
         }
+
+        // Listen for debounced SD card / MediaStore changes and silently refresh library
+        viewModelScope.launch {
+            com.skt.music.di.ServiceLocator.provideStorageMonitor(context).mediaStoreChanges.collect {
+                if (hasAudioPermission()) {
+                    refreshLibrarySilently(userInitiated = false)
+                }
+            }
+        }
     }
 
     fun scanLocalFiles() {
@@ -1037,22 +1046,29 @@ class MusicViewModel(
         }
     }
 
-    fun refreshLibrarySilently(onDone: (com.skt.music.data.repository.ScanResult) -> Unit = {}) {
+    fun refreshLibrarySilently(
+        userInitiated: Boolean = false,
+        onDone: (com.skt.music.data.repository.ScanResult) -> Unit = {}
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val result = try {
+            var result = com.skt.music.data.repository.ScanResult()
+            try {
                 try {
                     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
                 } catch (_: Throwable) {}
-                repository.scanDeviceFiles(silent = true)
+                result = repository.scanDeviceFiles(silent = true, waitForIdle = !userInitiated)
+                if (result.completed && !hasCompletedScan.value) {
+                    settingsStore.setFirstScanDoneSync(true)
+                    hasCompletedScan.value = true
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
-                com.skt.music.data.repository.ScanResult()
-            }
-            if (result.completed && !hasCompletedScan.value) {
-                settingsStore.setFirstScanDoneSync(true)
-                hasCompletedScan.value = true
-            }
-            kotlinx.coroutines.withContext(Dispatchers.Main) {
-                onDone(result)
+                result = com.skt.music.data.repository.ScanResult()
+            } finally {
+                kotlinx.coroutines.withContext(Dispatchers.Main.immediate + kotlinx.coroutines.NonCancellable) {
+                    onDone(result)
+                }
             }
         }
     }

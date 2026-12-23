@@ -409,12 +409,12 @@ class MusicRepository(
         val year: Int
     )
 
-    suspend fun scanDeviceFiles(silent: Boolean = false): ScanResult = withContext(Dispatchers.IO) {
+    suspend fun scanDeviceFiles(silent: Boolean = false, waitForIdle: Boolean = true): ScanResult = withContext(Dispatchers.IO) {
         if (silent) {
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             } catch (_: Throwable) {}
-            if (playbackActive && appInForeground) {
+            if (waitForIdle && playbackActive && appInForeground) {
                 var pausedAtMs: Long? = null
                 while (appInForeground) {
                     currentCoroutineContext().ensureActive()
@@ -429,9 +429,17 @@ class MusicRepository(
                 }
             }
         }
+        val locked = if (!waitForIdle) {
+            scanMutex.tryLock()
+        } else {
+            scanMutex.lock()
+            true
+        }
+        if (!locked) {
+            return@withContext ScanResult(completed = false)
+        }
         var shouldScheduleEnrich = false
-        val scanResult = scanMutex.withLock {
-            try {
+        val scanResult = try {
                 val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 } else {
@@ -439,7 +447,7 @@ class MusicRepository(
                 }
 
                 if (!hasPermission) {
-                    return@withLock ScanResult(completed = false)
+                    return@withContext ScanResult(completed = false)
                 }
 
                 val deletedSongIds = recycleBinDao.getAllRecycleBinSongsOnce().mapTo(HashSet()) { it.id }
@@ -557,7 +565,7 @@ class MusicRepository(
                 }
 
                 if (!querySucceeded) {
-                    return@withLock ScanResult(completed = false)
+                    return@withContext ScanResult(completed = false)
                 }
 
                 if (batchInsert.isNotEmpty() || batchUpdate.isNotEmpty()) {
@@ -625,11 +633,14 @@ class MusicRepository(
                     removed = staleIds.size,
                     completed = true
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("MusicRepository", "Failed to scan device files", e)
                 ScanResult(completed = false)
+            } finally {
+                scanMutex.unlock()
             }
-        }
         if (shouldScheduleEnrich) {
             if (!playbackActive) {
                 scheduleBackgroundEnrichment(onlyUnchecked = silent)

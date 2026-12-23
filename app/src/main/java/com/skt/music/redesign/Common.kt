@@ -114,7 +114,8 @@ fun ArtImage(
     shape: Shape = RoundedCornerShape(12.dp),
     alignment: Alignment = Alignment.Center,
     sizePx: Int = 0,
-    seed: String = ""
+    seed: String = "",
+    keepPrevious: Boolean = false
 ) {
     val lite = LocalLite.current
     val ctx = LocalContext.current
@@ -127,6 +128,8 @@ fun ArtImage(
             else -> 384
         }
     }
+    var lastLoadedUri by remember { mutableStateOf<String?>(null) }
+    var lastLoadedSizePx by remember { mutableIntStateOf(effectiveSizePx) }
     Box(
         modifier.clip(shape),
         contentAlignment = Alignment.Center
@@ -138,6 +141,25 @@ fun ArtImage(
                 seed = effectiveSeed,
                 shape = shape
             )
+            val prevUri = if (keepPrevious && lastLoadedUri != null && lastLoadedUri != uri) lastLoadedUri else null
+            if (prevUri != null) {
+                val prevModel = remember(ctx, prevUri, lastLoadedSizePx) {
+                    coil.request.ImageRequest.Builder(ctx)
+                        .data(prevUri)
+                        .size(lastLoadedSizePx)
+                        .allowHardware(true)
+                        .crossfade(false)
+                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                        .build()
+                }
+                AsyncImage(
+                    model = prevModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = alignment,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             val model = remember(ctx, uri, effectiveSizePx) {
                 coil.request.ImageRequest.Builder(ctx)
                     .data(uri)
@@ -152,14 +174,38 @@ fun ArtImage(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 alignment = alignment,
+                onSuccess = {
+                    lastLoadedUri = uri
+                    lastLoadedSizePx = effectiveSizePx
+                },
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            DefaultAlbumArt(
-                modifier = Modifier.fillMaxSize(),
-                seed = effectiveSeed,
-                shape = shape
-            )
+            val prevUri = if (keepPrevious) lastLoadedUri else null
+            if (prevUri != null) {
+                val prevModel = remember(ctx, prevUri, lastLoadedSizePx) {
+                    coil.request.ImageRequest.Builder(ctx)
+                        .data(prevUri)
+                        .size(lastLoadedSizePx)
+                        .allowHardware(true)
+                        .crossfade(false)
+                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                        .build()
+                }
+                AsyncImage(
+                    model = prevModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = alignment,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                DefaultAlbumArt(
+                    modifier = Modifier.fillMaxSize(),
+                    seed = effectiveSeed,
+                    shape = shape
+                )
+            }
         }
     }
 }

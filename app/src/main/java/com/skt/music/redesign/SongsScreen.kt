@@ -303,20 +303,31 @@ fun SongsScreen(
             if (!refreshing) {
                 refreshing = true
                 val startedAt = SystemClock.elapsedRealtime()
+                val doneOnce = java.util.concurrent.atomic.AtomicBoolean(false)
+                var timeoutJob: kotlinx.coroutines.Job? = null
                 val finish: (ScanResult) -> Unit = { res ->
-                    scope.launch {
-                        val elapsed = SystemClock.elapsedRealtime() - startedAt
-                        if (elapsed < 600L) delay(600L - elapsed)
-                        refreshing = false
-                        if (res.added > 0) {
-                            Toast.makeText(
-                                ctx,
-                                "${res.added} new ${if (res.added == 1) "song" else "songs"}",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else if (res.hasChanges) {
-                            Toast.makeText(ctx, "Library updated", Toast.LENGTH_SHORT).show()
+                    if (doneOnce.compareAndSet(false, true)) {
+                        timeoutJob?.cancel()
+                        scope.launch {
+                            val elapsed = SystemClock.elapsedRealtime() - startedAt
+                            if (elapsed < 600L) delay(600L - elapsed)
+                            refreshing = false
+                            if (res.added > 0) {
+                                Toast.makeText(
+                                    ctx,
+                                    "${res.added} new ${if (res.added == 1) "song" else "songs"}",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else if (res.hasChanges) {
+                                Toast.makeText(ctx, "Library updated", Toast.LENGTH_SHORT).show()
+                            }
                         }
+                    }
+                }
+                timeoutJob = scope.launch {
+                    delay(10_000L)
+                    if (doneOnce.compareAndSet(false, true)) {
+                        refreshing = false
                     }
                 }
                 if (onPullRefresh != null) {

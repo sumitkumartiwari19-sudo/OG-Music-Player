@@ -14,13 +14,14 @@ class AppUpdateManagerTest {
     fun testUpdateCheckerSemanticVersionComparison() {
         val current = BuildConfig.VERSION_NAME
         // Newer version returns true
-        assertTrue(UpdateChecker.isVersionNewer("2.2.1", current))
+        assertTrue(UpdateChecker.isVersionNewer("2.2.2", current))
         assertTrue(UpdateChecker.isVersionNewer("2.3.0", current))
         assertTrue(UpdateChecker.isVersionNewer("3.0.0", current))
         assertTrue(UpdateChecker.isVersionNewer("2.2.1-build49-1", "2.2.0-build48-1"))
         assertTrue(UpdateChecker.isVersionNewer("2.2.0-build48-1", "2.1.2"))
 
         // Same or older version returns false
+        assertFalse(UpdateChecker.isVersionNewer("2.2.1", current))
         assertFalse(UpdateChecker.isVersionNewer("2.2.0", current))
         assertFalse(UpdateChecker.isVersionNewer("2.2.0-build48-1", current))
         assertFalse(UpdateChecker.isVersionNewer("2.1.2", current))

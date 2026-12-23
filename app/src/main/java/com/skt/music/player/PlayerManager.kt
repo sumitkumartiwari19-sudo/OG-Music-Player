@@ -198,6 +198,8 @@ class PlayerManager(
     private var maxPositionMs: Long = 0L
     private var lastFullPlayCountedId: String? = null
     private var lastFullPlayCountedElapsedMs: Long = 0L
+    private var isSkippingMissing: Boolean = false
+    private var togglePlayJob: Job? = null
 
     init {
         applyAudioFlags(exoPlayer, SktSettingsStore(context), scope)
@@ -205,6 +207,87 @@ class PlayerManager(
         setupPlayerListener()
         startProgressUpdater()
         observeAndRestoreSession()
+        observeStorageVolumes()
+    }
+
+    private fun observeStorageVolumes() {
+        val monitor = com.skt.music.di.ServiceLocator.provideStorageMonitor(context)
+        scope.launch {
+            monitor.mountedVolumeRoots.collect { mountedRoots ->
+                val queue = _currentQueue.value
+                if (queue.isEmpty()) return@collect
+                val unmountedFlags = withContext(Dispatchers.IO) {
+                    queue.map { com.skt.music.util.StorageMonitor.isPathOnUnmountedVolume(it.filePath, mountedRoots) }
+                }
+                val removedCount = unmountedFlags.count { it }
+                if (removedCount == 0) return@collect
+
+                val oldIndex = _currentIndex.value
+                val currentRemoved = oldIndex in unmountedFlags.indices && unmountedFlags[oldIndex]
+                val keptQueue = queue.filterIndexed { idx, _ -> !unmountedFlags[idx] }
+                val keptUnshuffled = unshuffledQueue.filterNot {
+                    com.skt.music.util.StorageMonitor.isPathOnUnmountedVolume(it.filePath, mountedRoots)
+                }
+
+                if (keptQueue.isEmpty()) {
+                    exoPlayer.pause()
+                    exoPlayer.stop()
+                    exoPlayer.clearMediaItems()
+                    unshuffledQueue = emptyList()
+                    _currentQueue.value = emptyList()
+                    _currentIndex.value = -1
+                    _currentSong.value = null
+                    _previousSong.value = null
+                    _nextSong.value = null
+                    _isPlaying.value = false
+                    repository.updatePlaybackActive(false)
+                    showToast("SD card removed — $removedCount ${if (removedCount == 1) "song" else "songs"} unavailable", Toast.LENGTH_LONG)
+                    return@collect
+                }
+
+                if (currentRemoved) {
+                    // Pause and move to the next available song WITHOUT auto-playing
+                    val keptBefore = if (oldIndex > 0) {
+                        (0 until oldIndex.coerceAtMost(unmountedFlags.size)).count { !unmountedFlags[it] }
+                    } else 0
+                    val nextIdx = keptBefore.coerceIn(0, keptQueue.lastIndex)
+                    val nextSong = keptQueue[nextIdx]
+                    val mediaItems = withContext(Dispatchers.Default) {
+                        keptQueue.map { buildMediaItem(it) }
+                    }
+                    exoPlayer.pause()
+                    exoPlayer.playWhenReady = false
+                    unshuffledQueue = keptUnshuffled.ifEmpty { keptQueue }
+                    _currentQueue.value = keptQueue
+                    _currentIndex.value = nextIdx
+                    _currentSong.value = nextSong
+                    _duration.value = nextSong.duration
+                    _playbackPosition.value = 0L
+                    exoPlayer.setMediaItems(mediaItems, nextIdx, 0L)
+                    exoPlayer.prepare()
+                    _isPlaying.value = false
+                    repository.updatePlaybackActive(false)
+                    refreshNeighbours()
+                    scheduleSavePlaybackSession()
+                    showToast("SD card removed — skipped $removedCount unavailable ${if (removedCount == 1) "song" else "songs"}", Toast.LENGTH_LONG)
+                } else {
+                    // Current song is still available; silently remove unavailable songs from queue
+                    val currentId = _currentSong.value?.id
+                    val newCurrentIdx = keptQueue.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+                    for (i in unmountedFlags.lastIndex downTo 0) {
+                        if (unmountedFlags[i] && i < exoPlayer.mediaItemCount) {
+                            exoPlayer.removeMediaItem(i)
+                        }
+                    }
+                    unshuffledQueue = keptUnshuffled.ifEmpty { keptQueue }
+                    _currentQueue.value = keptQueue
+                    _currentIndex.value = newCurrentIdx
+                    refreshNeighbours()
+                    scheduleSavePlaybackSession()
+                    showToast("SD card removed — $removedCount ${if (removedCount == 1) "song" else "songs"} removed from queue", Toast.LENGTH_SHORT)
+                }
+            }
+        }
     }
 
     private fun songFileExists(song: SongEntity): Boolean {
@@ -672,12 +755,58 @@ class PlayerManager(
             override fun onPlayerError(error: PlaybackException) {
                 super.onPlayerError(error)
                 Log.e("PlayerManager", "ExoPlayer error: ${error.errorCodeName} (${error.errorCode}) - ${error.message}", error)
-                consecutivePlaybackErrors++
+                if (isSkippingMissing) return
 
                 val currentItemIndex = exoPlayer.currentMediaItemIndex
-                val song = if (currentItemIndex in _currentQueue.value.indices) _currentQueue.value[currentItemIndex] else _currentSong.value
+                val queueSnapshot = _currentQueue.value
+                val song = if (currentItemIndex in queueSnapshot.indices) queueSnapshot[currentItemIndex] else _currentSong.value
                 val title = song?.title ?: "track"
                 val ext = song?.filePath?.substringAfterLast('.', "")?.lowercase().orEmpty()
+                val isFileMissingError = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+
+                if (isFileMissingError && currentItemIndex in queueSnapshot.indices) {
+                    isSkippingMissing = true
+                    scope.launch {
+                        try {
+                            val nextPlayableIndex = withContext(Dispatchers.IO) {
+                                var found = -1
+                                for (idx in (currentItemIndex + 1)..queueSnapshot.lastIndex) {
+                                    if (songFileExists(queueSnapshot[idx])) {
+                                        found = idx
+                                        break
+                                    }
+                                }
+                                found
+                            }
+                            if (nextPlayableIndex >= 0 && nextPlayableIndex < exoPlayer.mediaItemCount) {
+                                val skippedCount = nextPlayableIndex - currentItemIndex
+                                exoPlayer.seekTo(nextPlayableIndex, 0L)
+                                exoPlayer.prepare()
+                                exoPlayer.play()
+                                showToast(
+                                    if (skippedCount == 1) "Skipped 1 missing file"
+                                    else "Skipped $skippedCount missing files",
+                                    Toast.LENGTH_SHORT
+                                )
+                            } else {
+                                val skippedCount = (queueSnapshot.size - currentItemIndex).coerceAtLeast(1)
+                                _isPlaying.value = exoPlayer.isPlaying
+                                repository.updatePlaybackActive(exoPlayer.isPlaying)
+                                showToast(
+                                    if (skippedCount == 1) "File not found"
+                                    else "No playable files remaining ($skippedCount missing)",
+                                    Toast.LENGTH_LONG
+                                )
+                            }
+                        } finally {
+                            isSkippingMissing = false
+                        }
+                    }
+                    return
+                }
+
+                consecutivePlaybackErrors++
                 val reason = when (error.errorCode) {
                     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
@@ -697,7 +826,8 @@ class PlayerManager(
                     exoPlayer.play()
                 } else {
                     showToast("Can't play \"$title\": $reason", Toast.LENGTH_LONG)
-                    _isPlaying.value = false
+                    _isPlaying.value = exoPlayer.isPlaying
+                    repository.updatePlaybackActive(exoPlayer.isPlaying)
                 }
             }
         })
@@ -908,8 +1038,7 @@ class PlayerManager(
             exoPlayer.setMediaItems(mediaItems, startingIndex, 0L)
             exoPlayer.prepare()
             exoPlayer.play()
-            _isPlaying.value = true
-            repository.updatePlaybackActive(true)
+            _isPlaying.value = exoPlayer.isPlaying
             ensurePlaybackServiceStarted()
             initializeAudioEffects()
             refreshNeighbours()
@@ -936,15 +1065,35 @@ class PlayerManager(
     }
 
     fun togglePlayPause() {
+        togglePlayJob?.cancel()
         if (exoPlayer.isPlaying) {
             exoPlayer.pause()
-            _isPlaying.value = false
-            repository.updatePlaybackActive(false)
+            _isPlaying.value = exoPlayer.isPlaying
+            repository.updatePlaybackActive(exoPlayer.isPlaying)
             scheduleSavePlaybackSession()
-        } else {
+            return
+        }
+        val song = _currentSong.value ?: return
+        togglePlayJob = scope.launch {
+            val exists = withContext(Dispatchers.IO) { songFileExists(song) }
+            if (!exists) {
+                _isPlaying.value = exoPlayer.isPlaying
+                repository.updatePlaybackActive(exoPlayer.isPlaying)
+                showToast("File not found", Toast.LENGTH_SHORT)
+                return@launch
+            }
+            if (exoPlayer.mediaItemCount == 0 && _currentQueue.value.isNotEmpty()) {
+                val queue = _currentQueue.value
+                val startIdx = _currentIndex.value.coerceIn(0, queue.lastIndex)
+                val items = withContext(Dispatchers.Default) { queue.map { buildMediaItem(it) } }
+                exoPlayer.setMediaItems(items, startIdx, _playbackPosition.value.coerceAtLeast(0L))
+            }
+            when (exoPlayer.playbackState) {
+                Player.STATE_IDLE -> exoPlayer.prepare()
+                Player.STATE_ENDED -> exoPlayer.seekTo(0L)
+            }
             exoPlayer.play()
-            _isPlaying.value = true
-            repository.updatePlaybackActive(true)
+            _isPlaying.value = exoPlayer.isPlaying
             ensurePlaybackServiceStarted()
         }
     }
@@ -1090,8 +1239,9 @@ class PlayerManager(
             _duration.value = song.duration
             if (index < exoPlayer.mediaItemCount) {
                 exoPlayer.seekTo(index, 0L)
+                if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()
                 exoPlayer.play()
-                _isPlaying.value = true
+                _isPlaying.value = exoPlayer.isPlaying
                 scheduleSavePlaybackSession()
             } else {
                 playSong(song, _currentQueue.value)
@@ -1294,7 +1444,7 @@ class PlayerManager(
         exoPlayer.seekTo(safeExoInsert, 0L)
         if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()
         exoPlayer.play()
-        _isPlaying.value = true
+        _isPlaying.value = exoPlayer.isPlaying
         ensurePlaybackServiceStarted()
         scheduleSavePlaybackSession()
     }

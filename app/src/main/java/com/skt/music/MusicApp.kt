@@ -78,15 +78,17 @@ class MusicApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
 
-        // Clean up any improperly nested Code Cache folders inside HTTP Cache that cause Chromium SimpleCache index errors
-        try {
-            val corruptedCodeCache = File(cacheDir, "WebView/Default/HTTP Cache/Code Cache")
-            if (corruptedCodeCache.exists()) {
-                corruptedCodeCache.deleteRecursively()
+        // Clean up any improperly nested Code Cache folders inside HTTP Cache off the main thread
+        Thread {
+            try {
+                val corruptedCodeCache = File(cacheDir, "WebView/Default/HTTP Cache/Code Cache")
+                if (corruptedCodeCache.exists()) {
+                    corruptedCodeCache.deleteRecursively()
+                }
+            } catch (_: Exception) {
+                // Ignore cleanup errors safely
             }
-        } catch (e: Exception) {
-            // Ignore cleanup errors safely
-        }
+        }.start()
 
         // Pre-create media notification channel so permission settings link properly
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

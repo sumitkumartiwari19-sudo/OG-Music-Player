@@ -79,6 +79,7 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null,
     contentAlpha: () -> Float = { 1f },
+    hideArtwork: () -> Boolean = { false },
     onBoundsChanged: (Rect) -> Unit = {},
     onDragStart: () -> Unit = {},
     onDrag: (Float) -> Unit = {},
@@ -503,6 +504,8 @@ fun MiniPlayer(
                 MiniSongContent(
                     shown = shown,
                     artSizePx = effArtSizePx,
+                    hideArtwork = if (isCurrentTarget) hideArtwork else ({ false }),
+                    keepPreviousArt = isCurrentTarget,
                     modifier = Modifier.graphicsLayer {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !curMotion.reduce && curLite.blur && curLite.richMotion) {
                             val blurPx = blurProg.value.coerceIn(0f, 1f) * maxBlurPx
@@ -566,6 +569,8 @@ fun MiniPlayer(
 private fun MiniSongContent(
     shown: SongUi,
     artSizePx: Int,
+    hideArtwork: () -> Boolean = { false },
+    keepPreviousArt: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -574,10 +579,15 @@ private fun MiniSongContent(
     ) {
         ArtImage(
             uri = shown.artUri,
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier
+                .size(52.dp)
+                .graphicsLayer {
+                    alpha = if (hideArtwork()) 0f else 1f
+                },
             shape = CircleShape,
             sizePx = artSizePx,
-            seed = "${shown.id}_${shown.title}"
+            seed = "${shown.id}_${shown.title}",
+            keepPrevious = keepPreviousArt
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -515,6 +516,7 @@ fun SktApp(
                 if (userDragging) prog.snapTo(v)
             }
         }
+        val playerSpringSpec = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 380f) }
         LaunchedEffect(playerOpen, lite.richMotion) {
             if (skipNextPlayerEffect) {
                 skipNextPlayerEffect = false
@@ -525,12 +527,14 @@ fun SktApp(
             val spec: androidx.compose.animation.core.AnimationSpec<Float> = when {
                 motion.reduce -> snap()
                 !lite.richMotion -> tween(220, easing = SktEaseOut)
-                playerOpen -> spring(dampingRatio = 0.92f, stiffness = 200f)
-                else -> spring(dampingRatio = 1f, stiffness = 260f)
+                else -> playerSpringSpec
             }
             prog.animateTo(target, spec)
         }
-        val playerVisible by remember { derivedStateOf { prog.value > 0.002f } }
+        val playerClosing by remember { derivedStateOf { !playerOpen || prog.targetValue == 0f } }
+        val playerVisible by remember { derivedStateOf { prog.value > 0.002f || playerOpen } }
+        val curPlayerOpen by rememberUpdatedState(playerOpen)
+        val curUserDragging by rememberUpdatedState(userDragging)
 
         LaunchedEffect(player.song == null) {
             if (player.song == null && playerOpen) playerOpen = false
@@ -1082,8 +1086,11 @@ fun SktApp(
                                 val miniContentAlpha: () -> Float = remember(prog) {
                                     {
                                         val p = prog.value.coerceIn(0f, 1f)
-                                        FastOutSlowInEasing.transform((1f - p / 0.35f).coerceIn(0f, 1f))
+                                        (1f - p / 0.2f).coerceIn(0f, 1f)
                                     }
+                                }
+                                val hideMiniArtwork: () -> Boolean = remember(prog, lite.richMotion) {
+                                    { lite.richMotion && prog.value > 0.001f }
                                 }
                                 AnimatedVisibility(
                                     visible = miniVisible,
@@ -1106,11 +1113,24 @@ fun SktApp(
                                         MiniPlayer(
                                             state = miniState,
                                             actions = bridge.actions,
-                                            onExpand = { playerOpen = true },
+                                            onExpand = {
+                                                if (lite.blur) {
+                                                    player.song?.artUri?.let { uri ->
+                                                        scope.launch { BlurredArtCache.preload(ctx, uri) }
+                                                    }
+                                                }
+                                                playerOpen = true
+                                            },
                                             hazeState = hazeState,
                                             contentAlpha = miniContentAlpha,
+                                            hideArtwork = hideMiniArtwork,
                                             onBoundsChanged = { miniBounds = it },
                                             onDragStart = {
+                                                if (lite.blur) {
+                                                    player.song?.artUri?.let { uri ->
+                                                        scope.launch { BlurredArtCache.preload(ctx, uri) }
+                                                    }
+                                                }
                                                 userDragging = true
                                                 dragProgLocal = prog.value
                                                 openHapticCrossed = dragProgLocal > 0.30f
@@ -1135,7 +1155,7 @@ fun SktApp(
                                                     scope.launch {
                                                         prog.animateTo(
                                                             1f,
-                                                            if (motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 200f),
+                                                            if (motion.reduce) snap() else playerSpringSpec,
                                                             initialVelocity = (-vy / curTravelPx).coerceIn(-12f, 12f)
                                                         )
                                                     }
@@ -1143,7 +1163,7 @@ fun SktApp(
                                                     scope.launch {
                                                         val res = prog.animateTo(
                                                             0f,
-                                                            if (motion.reduce) snap() else spring(dampingRatio = 1f, stiffness = 260f),
+                                                            if (motion.reduce) snap() else playerSpringSpec,
                                                             initialVelocity = (-vy / curTravelPx).coerceIn(-12f, 12f)
                                                         )
                                                         if (res.endReason == AnimationEndReason.Finished) {
@@ -1159,7 +1179,7 @@ fun SktApp(
                                                 scope.launch {
                                                     val res = prog.animateTo(
                                                         0f,
-                                                        if (motion.reduce) snap() else spring(dampingRatio = 1f, stiffness = 260f)
+                                                        if (motion.reduce) snap() else playerSpringSpec
                                                     )
                                                     if (res.endReason == AnimationEndReason.Finished) {
                                                         skipNextPlayerEffect = true
@@ -1244,6 +1264,14 @@ fun SktApp(
                     miniBounds!!.translate(-rootRect.left, -rootRect.top)
                 } else fallbackMini
 
+                val miniArtStartPadPx = with(density) { 13.dp.toPx() }
+                val miniArtSizePx = with(density) { 52.dp.toPx() }
+                val miniArtLeft = mRect.left + miniArtStartPadPx
+                val miniArtTop = mRect.top + (mRect.height - miniArtSizePx) / 2f
+                val sharedArtStartRect = if (lite.richMotion) {
+                    Rect(miniArtLeft, miniArtTop, miniArtLeft + miniArtSizePx, miniArtTop + miniArtSizePx)
+                } else null
+
                 val miniTint = if (!lite.artTheme) LiteThemeColors.Card else lerpColor(appBg, Color.White, 0.10f)
                 val clipPathObj = remember { Path() }
                 val closeLockPx = with(density) { 8.dp.toPx() }
@@ -1252,6 +1280,7 @@ fun SktApp(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .then(if (playerClosing) Modifier.clearAndSetSemantics {} else Modifier)
                         .then(
                             if (!lite.richMotion) {
                                 Modifier.graphicsLayer {
@@ -1282,6 +1311,17 @@ fun SktApp(
                             }
                         )
                         .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val closingNow = !curPlayerOpen || prog.targetValue == 0f
+                                    if (closingNow && !curUserDragging) {
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
+                        }
+                        .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 val vt = VelocityTracker()
@@ -1308,7 +1348,7 @@ fun SktApp(
                                                 scope.launch {
                                                     val res = prog.animateTo(
                                                         0f,
-                                                        if (motion.reduce) snap() else spring(dampingRatio = 1f, stiffness = 260f),
+                                                        if (motion.reduce) snap() else playerSpringSpec,
                                                         initialVelocity = (-velY / hPx).coerceIn(-12f, 12f)
                                                     )
                                                     if (res.endReason == AnimationEndReason.Finished) {
@@ -1320,7 +1360,7 @@ fun SktApp(
                                                 scope.launch {
                                                     prog.animateTo(
                                                         1f,
-                                                        if (motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 200f),
+                                                        if (motion.reduce) snap() else playerSpringSpec,
                                                         initialVelocity = (-velY / hPx).coerceIn(-12f, 12f)
                                                     )
                                                 }
@@ -1369,9 +1409,7 @@ fun SktApp(
                                     scope.launch {
                                         prog.animateTo(
                                             if (playerOpen) 1f else 0f,
-                                            if (motion.reduce) snap()
-                                            else if (playerOpen) spring(dampingRatio = 0.92f, stiffness = 200f)
-                                            else spring(dampingRatio = 1f, stiffness = 260f)
+                                            if (motion.reduce) snap() else playerSpringSpec
                                         )
                                     }
                                 }
@@ -1400,6 +1438,7 @@ fun SktApp(
                         isPlayerOpen = playerOpen,
                         onConsumeLyricsOpenRequest = { lyricsOpenRequest = 0 },
                         closeProg = closeProgProvider,
+                        sharedArtStartRect = sharedArtStartRect,
                         onArtSwipeActiveChange = { artSwipeActive = it },
                         lyricsEnabledOverride = lyricsEnabled
                     )

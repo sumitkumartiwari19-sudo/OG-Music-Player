@@ -96,6 +96,7 @@ fun PlayerScreen(
     isPlayerOpen: Boolean = true,
     onConsumeLyricsOpenRequest: () -> Unit = {},
     closeProg: () -> Float = { 1f },
+    sharedArtStartRect: androidx.compose.ui.geometry.Rect? = null,
     onArtSwipeActiveChange: (Boolean) -> Unit = {},
     lyricsEnabledOverride: Boolean? = null
 ) {
@@ -380,51 +381,30 @@ fun PlayerScreen(
         }
     }
 
-    // Staggered expand/collapse reveal helpers driven only by closeProg inside graphicsLayer lambdas
-    val twelveDpPx = with(density) { 12.dp.toPx() }
-    val sixteenDpPx = with(density) { 16.dp.toPx() }
+    // Expand/collapse reveal helpers driven only by closeProg inside graphicsLayer lambdas (zero recomposition per frame)
     val twentyFourDpPx = with(density) { 24.dp.toPx() }
     val closeBackdropAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
         if (!lite.richMotion) ({ 1f })
-        else ({ FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.05f) / 0.6f).coerceIn(0f, 1f)) })
+        else ({ ((closeProg().coerceIn(0f, 1f) - 0.05f) / 0.55f).coerceIn(0f, 1f) })
     }
-    val closeTopBarAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
+    val closeContentAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
         if (!lite.richMotion) ({ 1f })
-        else ({ FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.30f) / 0.5f).coerceIn(0f, 1f)) })
+        else ({ ((closeProg().coerceIn(0f, 1f) - 0.25f) / 0.60f).coerceIn(0f, 1f) })
     }
-    val closeTopBarSlidePxProvider: () -> Float = remember(closeProg, twelveDpPx, lite.richMotion) {
+    val closeContentSlidePxProvider: () -> Float = remember(closeProg, twentyFourDpPx, lite.richMotion) {
         if (!lite.richMotion) ({ 0f })
         else ({
-            val t = FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.30f) / 0.5f).coerceIn(0f, 1f))
-            -twelveDpPx * (1f - t)
-        })
-    }
-    val closeLyricAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
-        if (!lite.richMotion) ({ 1f })
-        else ({ FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.40f) / 0.45f).coerceIn(0f, 1f)) })
-    }
-    val closeSeekAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
-        if (!lite.richMotion) ({ 1f })
-        else ({ FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.45f) / 0.45f).coerceIn(0f, 1f)) })
-    }
-    val closeSeekSlidePxProvider: () -> Float = remember(closeProg, sixteenDpPx, lite.richMotion) {
-        if (!lite.richMotion) ({ 0f })
-        else ({
-            val t = FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.45f) / 0.45f).coerceIn(0f, 1f))
-            sixteenDpPx * (1f - t)
-        })
-    }
-    val closeControlsAlphaProvider: () -> Float = remember(closeProg, lite.richMotion) {
-        if (!lite.richMotion) ({ 1f })
-        else ({ FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.55f) / 0.4f).coerceIn(0f, 1f)) })
-    }
-    val closeControlsSlidePxProvider: () -> Float = remember(closeProg, twentyFourDpPx, lite.richMotion) {
-        if (!lite.richMotion) ({ 0f })
-        else ({
-            val t = FastOutSlowInEasing.transform(((closeProg().coerceIn(0f, 1f) - 0.55f) / 0.4f).coerceIn(0f, 1f))
+            val t = ((closeProg().coerceIn(0f, 1f) - 0.25f) / 0.60f).coerceIn(0f, 1f)
             twentyFourDpPx * (1f - t)
         })
     }
+    val closeTopBarAlphaProvider = closeContentAlphaProvider
+    val closeTopBarSlidePxProvider = closeContentSlidePxProvider
+    val closeLyricAlphaProvider = closeContentAlphaProvider
+    val closeSeekAlphaProvider = closeContentAlphaProvider
+    val closeSeekSlidePxProvider = closeContentSlidePxProvider
+    val closeControlsAlphaProvider = closeContentAlphaProvider
+    val closeControlsSlidePxProvider = closeContentSlidePxProvider
 
     var rootWindowPos by remember { mutableStateOf(Offset.Zero) }
 
@@ -537,14 +517,15 @@ fun PlayerScreen(
             }
         }
 
-        // Text crossfade synced with swipe + tween(180) on arrival (no horizontal translation snap)
+        // Keep previous song title/metadata visible until a new non-null song arrives (no blank flash)
         var shownSong by remember { mutableStateOf(song) }
         val textSwapAlpha = remember { Animatable(1f) }
         LaunchedEffect(song?.id) {
-            if (song?.id != shownSong?.id) {
+            if (song == null) return@LaunchedEffect
+            if (song.id != shownSong?.id) {
                 val hadPrev = shownSong != null
                 shownSong = song
-                if (hadPrev && song != null && !motion.reduce) {
+                if (hadPrev && !motion.reduce) {
                     textSwapAlpha.snapTo(0f)
                     textSwapAlpha.animateTo(1f, tween(180, easing = SktEaseOut))
                 } else {
@@ -779,6 +760,8 @@ fun PlayerScreen(
             endArtPx = endArtPx,
             startCornerPx = startCornerPx,
             endCornerPx = endCornerPx,
+            closeProg = closeProg,
+            sharedArtStartRect = sharedArtStartRect,
             onNext = onNext,
             onPrev = onSwipePrev,
             onOpenLyrics = onOpenLyrics,
@@ -833,11 +816,11 @@ fun PlayerScreen(
                         val p = lpProvider()
                         transformOrigin = TransformOrigin(0f, 0f)
                         translationX = (endTitleXpx - startTitleXpx) * p + swipeTextShiftProvider()
-                        translationY = (endTitleYpx - startTitleYpx) * p
+                        translationY = (endTitleYpx - startTitleYpx) * p + closeContentSlidePxProvider()
                         val sc = lerp(1f, 0.8f, p)
                         scaleX = sc
                         scaleY = sc
-                        alpha = swipeTextAlphaProvider() * lerp(baseTitleAlpha, 1f, p)
+                        alpha = swipeTextAlphaProvider() * lerp(baseTitleAlpha, 1f, p) * closeContentAlphaProvider()
                     }
             ) {
                 Column(Modifier.fillMaxWidth()) {
@@ -1129,6 +1112,8 @@ private fun ArtCarouselFrame(
     endArtPx: Float,
     startCornerPx: Float,
     endCornerPx: Float,
+    closeProg: () -> Float,
+    sharedArtStartRect: androidx.compose.ui.geometry.Rect?,
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onOpenLyrics: () -> Unit,
@@ -1173,19 +1158,41 @@ private fun ArtCarouselFrame(
     Box(
         modifier
             .graphicsLayer {
-                val p = lpProvider()
+                val lp = lpProvider()
+                val cp = closeProg().coerceIn(0f, 1f)
                 if (!lite.richMotion) {
-                    alpha = 1f - p
+                    alpha = 1f - lp
                     return@graphicsLayer
                 }
-                val scale = lerp(1f, endArtPx / artSizePx.toFloat().coerceAtLeast(1f), p)
+                val baseSizePx = artSizePx.toFloat().coerceAtLeast(1f)
+                // Shared element transform from mini player thumbnail circle to full rounded-rect artwork
+                val openScale: Float
+                val openTx: Float
+                val openTy: Float
+                val openCornerScreenPx: Float
+                if (sharedArtStartRect != null && cp < 0.9999f) {
+                    val miniSize = minOf(sharedArtStartRect.width, sharedArtStartRect.height).coerceAtLeast(1f)
+                    val miniScale = miniSize / baseSizePx
+                    openScale = lerp(miniScale, 1f, cp)
+                    openTx = lerp(sharedArtStartRect.center.x - startCxPx, 0f, cp)
+                    openTy = lerp(sharedArtStartRect.center.y - startCyPx, 0f, cp)
+                    openCornerScreenPx = lerp(miniSize / 2f, startCornerPx, cp)
+                } else {
+                    openScale = 1f
+                    openTx = 0f
+                    openTy = 0f
+                    openCornerScreenPx = startCornerPx
+                }
+
+                val lpScale = lerp(1f, endArtPx / baseSizePx, lp)
+                val scale = openScale * lpScale
                 scaleX = scale
                 scaleY = scale
-                translationX = (endCxPx - startCxPx) * p
-                translationY = (endCyPx - startCyPx) * p
-                val rPx = lerp(startCornerPx, endCornerPx, p)
+                translationX = openTx + (endCxPx - startCxPx) * lp
+                translationY = openTy + (endCyPx - startCyPx) * lp
+                val rPx = if (lp > 0.001f) lerp(openCornerScreenPx, endCornerPx, lp) else openCornerScreenPx
                 shape = RoundedCornerShape((rPx / scale.coerceAtLeast(0.01f)).coerceAtLeast(0f))
-                clip = p > 0.001f
+                clip = lp > 0.001f || cp < 0.999f
             }
             .pointerInput(artStepPx, artSizePx) {
                 awaitEachGesture {
@@ -1375,7 +1382,8 @@ private fun ArtCarouselFrame(
                     modifier = slotMod,
                     shape = slotShape,
                     sizePx = artSizePx,
-                    seed = song?.let { "${it.id}_${it.title}" }.orEmpty()
+                    seed = song?.let { "${it.id}_${it.title}" }.orEmpty(),
+                    keepPrevious = true
                 )
             }
         }
